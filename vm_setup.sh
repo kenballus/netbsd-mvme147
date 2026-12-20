@@ -23,7 +23,6 @@ sed -i.orig s/^#tftp/tftp/ /etc/inetd.conf
 # Download and extract the mvme68k sets, ready to be served with NFS
 mkdir -p /export/mvme68k/root
 cd /export/mvme68k
-dd if=/dev/zero of=./swap bs=1m count=64
 for s in $SETS; do
     ftp -4 "https://nycdn.netbsd.org/pub/NetBSD-daily/HEAD/latest/mvme68k/binary/sets/$s.tgz"
 done
@@ -31,13 +30,17 @@ cd root
 for tarball in ../*.tgz; do
     tar -xzpf "$tarball"
 done
+cd ..
+
+# Grab a miniroot, in case we want to do a sysinst to disk or something
+ftp -4 https://nycdn.netbsd.org/pub/NetBSD-daily/HEAD/latest/mvme68k/installation/miniroot/miniroot.fs.gz
 
 # Set up the following network servers:
 # 1. rarpd, which the 147 will use to obtain an IP
 # 2. NFS, which will host the 147's rootfs
-# 3. bootparamd, which informs the 147 of where to find its swap and rootfs
-echo "mvme147 root=$SERVER_IP:/export/mvme68k/root swap=$SERVER_IP:/export/mvme68k/swap gateway=$SERVER_IP:$NETMASK" >> /etc/bootparams
-echo '/export/mvme68k/root /export/mvme68k/swap -maproot=root mvme147' >> /etc/exports
+# 3. bootparamd, which informs the 147 of where to find its rootfs
+echo "mvme147 root=$SERVER_IP:/export/mvme68k/root gateway=$SERVER_IP:$NETMASK" >> /etc/bootparams
+echo '/export/mvme68k/root -maproot=root mvme147' >> /etc/exports
 echo "$MVME_MAC mvme147" >> /etc/ethers
 echo "$MVME_IP mvme147" >> /etc/hosts
 echo "inet $SERVER_IP netmask $NETMASK" > /etc/ifconfig.vioif0
